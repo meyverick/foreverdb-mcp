@@ -4,7 +4,7 @@ type: WikiPage
 title: "Architecture and Internals"
 tier: advanced
 generated: { by: "agent/pi", at: 2026-11-01T00:00:00Z }
-sources: [{ id: api-docs, resource: ../../../api-docs.md }, { id: upstream, resource: ../foreverdb-mcp/src/upstream.ts }]
+sources: [{ id: api-docs, resource: ../../../references/api-docs.md }, { id: upstream, resource: ../src/upstream.ts }]
 status: stable
 stale_after: 2027-11-01
 ---

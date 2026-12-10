@@ -4,7 +4,7 @@ type: WikiPage
 title: "Module Wiki — Curriculum Map"
 tier: beginner
 generated: { by: "agent/pi", at: 2026-11-01T00:00:00Z }
-sources: [{ id: api-docs, resource: ../../../api-docs.md }]
+sources: [{ id: api-docs, resource: ../../../references/api-docs.md }]
 status: stable
 stale_after: 2027-11-01
 ---

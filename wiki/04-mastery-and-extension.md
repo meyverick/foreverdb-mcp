@@ -4,7 +4,7 @@ type: WikiPage
 title: "Mastery and Extension"
 tier: master
 generated: { by: "agent/pi", at: 2026-11-01T00:00:00Z }
-sources: [{ id: release, resource: ../.github/workflows/release.yml }, { id: manifest, resource: ../foreverdb-mcp/package.json }]
+sources: [{ id: release, resource: ../.github/workflows/release.yml }, { id: manifest, resource: ../package.json }]
 status: stable
 stale_after: 2027-11-01
 ---
@@ -13,7 +13,7 @@ stale_after: 2027-11-01
 
 ## Working on the Server
 
-All commands run in `foreverdb-mcp/`. Bun is the only toolchain; there is no compile step to wait for.
+All commands run in the repository root. Bun is the only toolchain; there is no compile step to wait for.
 
 | Command | What it does |
 | --- | --- |

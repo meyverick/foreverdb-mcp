@@ -4,7 +4,7 @@ type: WikiPage
 title: "Getting Started"
 tier: beginner
 generated: { by: "agent/pi", at: 2026-11-01T00:00:00Z }
-sources: [{ id: api-docs, resource: ../../../api-docs.md }, { id: manifest, resource: ../foreverdb-mcp/package.json }]
+sources: [{ id: api-docs, resource: ../../../references/api-docs.md }, { id: manifest, resource: ../package.json }]
 status: stable
 stale_after: 2027-11-01
 ---

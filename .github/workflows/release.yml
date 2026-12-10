@@ -1,8 +1,9 @@
 name: release
 
-# A tag publishes the package to npm with provenance. The published artifact is
-# source: `bin` points at `src/main.ts`, so `bunx foreverdb-mcp` runs it with no
-# build step and there is no platform matrix and no checksum file.
+# A tag publishes the package to npm with provenance from the repository
+# root. The published artifact is source: `bin` points at `src/main.ts`, so
+# `bunx foreverdb-mcp` runs it with no build step and there is no platform
+# matrix and no checksum file.
 
 on:
   push:
@@ -15,9 +16,6 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: foreverdb-mcp
     steps:
       - uses: actions/checkout@v5
 

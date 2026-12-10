@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 QUICK="${1:-}"
-PKG="foreverdb-mcp"
+PKG="."
 
 # Slot 1: Format, lint and type checking
 echo "== 1/6 format, lint, types =="
@@ -77,7 +77,7 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 git clone -q . "$tmp/clone"
 (
-    cd "$tmp/clone/$PKG"
+    cd "$tmp/clone"
     [ -f "README.md" ] || { echo "FAIL: README.md missing in clean clone"; exit 1; }
     bun install --frozen-lockfile >/dev/null
     bunx tsc --noEmit

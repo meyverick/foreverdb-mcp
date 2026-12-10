@@ -4,7 +4,7 @@ type: ArchitectureDecisionRecord
 title: "0002 — Source Distribution on Bun Instead of a Compiled Binary"
 tier: master
 generated: { by: "agent/pi", at: 2026-11-01T00:00:00Z }
-sources: [{ id: manifest, resource: ../../foreverdb-mcp/package.json }, { id: release, resource: ../../.github/workflows/release.yml }]
+sources: [{ id: manifest, resource: ../../package.json }, { id: release, resource: ../../.github/workflows/release.yml }]
 status: stable
 stale_after: 2027-11-01
 ---
