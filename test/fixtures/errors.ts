@@ -6,8 +6,20 @@ export interface ErrorCase {
   status: number;
   retryAfter?: number;
   body?: string;
-  /** Classification, one of the cases the Rust `classify` handled. */
-  kind: "missing_key" | "timeout" | "network" | "response";
+  /** Boss value and boss names for a `boss_not_found` case. */
+  boss?: string;
+  bosses?: string[];
+  /** Message a local failure itself carries (`invalid_arguments`, loot-shape `upstream_error`). */
+  localMessage?: string;
+  /** Classification, one of the cases the Rust `classify` handled, plus the 0.4.0 local failures. */
+  kind:
+    | "missing_key"
+    | "timeout"
+    | "network"
+    | "response"
+    | "boss_not_found"
+    | "invalid_arguments"
+    | "upstream_error";
   code: string;
   message: string;
 }
@@ -98,5 +110,38 @@ export const ERROR_CASES: ErrorCase[] = [
     body: '{"error":{"code":"invalid_query","message":"Unknown filter: colour"}}',
     code: "invalid_query",
     message: "Unknown filter: colour",
+  },
+  // Local failures added in 0.4.0; codes and messages are contract too.
+  {
+    kind: "boss_not_found",
+    status: 0,
+    boss: "Hogger",
+    bosses: ["Alpha One", "Beta"],
+    code: "boss_not_found",
+    message: 'No single boss in this dungeon matches "Hogger". Bosses: Alpha One, Beta.',
+  },
+  {
+    kind: "boss_not_found",
+    status: 0,
+    boss: "Beta",
+    bosses: [],
+    code: "boss_not_found",
+    message: 'No single boss in this dungeon matches "Beta". Bosses: (none).',
+  },
+  {
+    kind: "invalid_arguments",
+    status: 0,
+    localMessage: "`id` is required when `boss` is given.",
+    code: "invalid_arguments",
+    message: "`id` is required when `boss` is given.",
+  },
+  {
+    kind: "upstream_error",
+    status: 0,
+    localMessage:
+      "The ForeverDB API returned an unexpected dungeon loot shape: expected a bosses list in the full loot answer.",
+    code: "upstream_error",
+    message:
+      "The ForeverDB API returned an unexpected dungeon loot shape: expected a bosses list in the full loot answer.",
   },
 ];

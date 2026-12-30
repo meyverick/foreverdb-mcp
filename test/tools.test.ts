@@ -1,10 +1,12 @@
-// Tool surface contract: twenty-two read-only tools, verbatim JSON passthrough,
+// Tool surface contract: twenty-four read-only tools, verbatim JSON passthrough
+// (with the one dungeon-loot selection exception),
 // read-only annotations, `fdb_credit` tier detection, and wide-event telemetry.
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { CREDIT_NOTICE, READ_ONLY_ANNOTATIONS, run, TOOLS } from "../src/server.ts";
+import { CREDIT_NOTICE, READ_ONLY_ANNOTATIONS, run } from "../src/server.ts";
 import { cacheKeyOf, urlOf } from "../src/target.ts";
+import { TOOLS } from "../src/tools.ts";
 import { Upstream } from "../src/upstream.ts";
 import { openSession, type Session } from "./harness.ts";
 import {
@@ -51,7 +53,7 @@ describe("tools/list", () => {
   let session: Session | undefined;
   afterEach(() => session?.stop());
 
-  test("serves exactly the twenty-two read-only tools with fixture schemas and annotations", async () => {
+  test("serves exactly the twenty-four read-only tools with fixture schemas and annotations", async () => {
     session = openSession(["--key", "fdb_test"]);
     await session.initialize();
     const reply = (await session.request("tools/list")) as {
@@ -243,6 +245,185 @@ describe("run path", () => {
       expect(hits[0]?.path).toBe("/api/v1/meta");
       expect(hits[0]?.apiKey).toBe("fdb_super_secret");
       expect(urlOf(meta.build({}), BASE_URL)).not.toContain("fdb_");
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+});
+
+describe("fdb_dungeons boss selection", () => {
+  // Synthetic full loot body: invented bosses and item ids, never captured.
+  const FULL_LOOT = JSON.stringify({
+    data: {
+      id: 36,
+      name: "Synthetic Dungeon",
+      bosses: [
+        { name: "Alpha One", loot: [{ itemId: 1001 }] },
+        { name: "Alpha Two", loot: [{ itemId: 1002 }] },
+        { name: "Beta", loot: [{ itemId: 1003 }] },
+      ],
+      trashLoot: [{ itemId: 1009 }],
+    },
+    meta: { build: "synthetic", attributionRequired: true, total: 99 },
+  });
+
+  const dungeonTool = () => {
+    const tool = TOOLS.find((candidate) => candidate.name === "fdb_dungeons");
+    if (tool === undefined) throw new Error("fdb_dungeons missing");
+    return tool;
+  };
+
+  function lootStub(fullBody: string = FULL_LOOT) {
+    return stub((hit) =>
+      hit.path.includes("loot=full")
+        ? new Response(fullBody, {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        : Response.json(JSON.parse(BODY)),
+    );
+  }
+
+  function parsed(text: string | undefined): Record<string, unknown> {
+    return JSON.parse(text ?? "") as Record<string, unknown>;
+  }
+
+  test("filters to one boss by unique partial name over loot=full", async () => {
+    const { server, hits, baseUrl } = lootStub();
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const result = await run(dungeonTool(), { id: 36, boss: "bet" }, upstream, () => {});
+      expect(result.isError).toBeUndefined();
+      expect(hits.map((hit) => hit.path)).toEqual(["/api/v1/dungeons/36?loot=full"]);
+      const out = parsed(result.content[0]?.text);
+      const data = out.data as Record<string, unknown>;
+      expect(data.bosses).toEqual([{ name: "Beta", loot: [{ itemId: 1003 }] }]);
+      expect("trashLoot" in data).toBe(false);
+      expect(out.meta).toEqual({ build: "synthetic", attributionRequired: true, total: 99 });
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
+  test("returns the verbatim body when no boss is requested", async () => {
+    const { server, hits, baseUrl } = lootStub();
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const result = await run(dungeonTool(), { id: 36 }, upstream, () => {});
+      expect(result.isError).toBeUndefined();
+      expect(hits.map((hit) => hit.path)).toEqual(["/api/v1/dungeons/36"]);
+      expect(result.content[0]?.text).toBe(BODY);
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
+  test("trash keeps trashLoot and omits bosses", async () => {
+    const { server, baseUrl } = lootStub();
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const result = await run(dungeonTool(), { id: 36, boss: "Trash" }, upstream, () => {});
+      const data = parsed(result.content[0]?.text).data as Record<string, unknown>;
+      expect(data.trashLoot).toEqual([{ itemId: 1009 }]);
+      expect("bosses" in data).toBe(false);
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
+  test("two bosses of one dungeon share one upstream request", async () => {
+    const { server, hits, baseUrl } = lootStub();
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const first = await run(dungeonTool(), { id: 36, boss: "Alpha One" }, upstream, () => {});
+      const second = await run(dungeonTool(), { id: 36, boss: "Beta" }, upstream, () => {});
+      expect(hits.length).toBe(1);
+      expect(parsed(first.content[0]?.text).data).toMatchObject({
+        bosses: [{ name: "Alpha One" }],
+      });
+      expect(parsed(second.content[0]?.text).data).toMatchObject({ bosses: [{ name: "Beta" }] });
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
+  test("boss without id is invalid_arguments and makes no request", async () => {
+    const { server, hits, baseUrl } = lootStub();
+    const events: Array<Record<string, unknown>> = [];
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const result = await run(dungeonTool(), { boss: "Beta" }, upstream, (event) =>
+        events.push({ ...event }),
+      );
+      expect(result.isError).toBe(true);
+      const error = parsed(result.content[0]?.text).error as Record<string, unknown>;
+      expect(error.code).toBe("invalid_arguments");
+      expect(error.message).toContain("`id` is required");
+      expect(hits.length).toBe(0);
+      expect(events[0]?.status).toBe("invalid_arguments");
+      expect(events[0]?.upstream_status).toBe("none");
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
+  test("unknown boss is boss_not_found in telemetry with upstream_status 200", async () => {
+    const { server, hits, baseUrl } = lootStub();
+    const events: Array<Record<string, unknown>> = [];
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const result = await run(dungeonTool(), { id: 36, boss: "Hogger" }, upstream, (event) =>
+        events.push({ ...event }),
+      );
+      expect(result.isError).toBe(true);
+      const text = result.content[0]?.text ?? "";
+      const error = parsed(text).error as Record<string, unknown>;
+      expect(error.code).toBe("boss_not_found");
+      expect(error.message).toContain("Alpha One");
+      expect(error.message).toContain("Beta");
+      expect(text).not.toContain("1001");
+      expect(hits.length).toBe(1);
+      expect(events[0]?.status).toBe("boss_not_found");
+      expect(events[0]?.upstream_status).toBe("200");
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
+  test("ambiguous partial boss is boss_not_found and leaks no loot", async () => {
+    const { server, baseUrl } = lootStub();
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const result = await run(dungeonTool(), { id: 36, boss: "alpha" }, upstream, () => {});
+      expect(result.isError).toBe(true);
+      const text = result.content[0]?.text ?? "";
+      expect(parsed(text).error).toMatchObject({ code: "boss_not_found" });
+      expect(text).not.toContain("1001");
+      expect(text).not.toContain("1002");
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
+  test("a full answer without a bosses array is upstream_error, never the raw body", async () => {
+    const shapeless = JSON.stringify({
+      data: { id: 36, name: "Synthetic Dungeon", trashLoot: [{ itemId: 1009 }] },
+      meta: { build: "synthetic" },
+    });
+    const { server, baseUrl } = lootStub(shapeless);
+    const events: Array<Record<string, unknown>> = [];
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const result = await run(dungeonTool(), { id: 36, boss: "Beta" }, upstream, (event) =>
+        events.push({ ...event }),
+      );
+      expect(result.isError).toBe(true);
+      const text = result.content[0]?.text ?? "";
+      expect(parsed(text).error).toMatchObject({ code: "upstream_error" });
+      expect(text).not.toContain("1009");
+      expect(text).not.toBe(shapeless);
+      expect(events[0]?.status).toBe("upstream_error");
+      expect(events[0]?.upstream_status).toBe("200");
     } finally {
       server.stop(true);
     }

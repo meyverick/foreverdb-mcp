@@ -1,61 +1,22 @@
-// MCP tool surface: twenty-two read-only tools over one upstream client.
-// API-backed tools return verbatim upstream JSON; `fdb_credit` reports the
-// credit policy and the active key's free-tier status.
+// MCP server wiring: registration over stdio, one upstream client, and the
+// run path shared by every tool. The tool registry lives in `./tools.ts`;
+// API-backed tools return verbatim upstream JSON, and `fdb_credit` reports
+// the credit policy and the active key's free-tier status.
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { z } from "zod";
 
 import { TOOL_DESCRIPTIONS } from "./descriptions.ts";
 import { codeOf, messageOf, statusOf, type UpstreamFailure } from "./errors.ts";
-import {
-  battlegroundsSchema,
-  battlegroundsTarget,
-  bisSchema,
-  bisTarget,
-  buffsNerfsSchema,
-  buffsNerfsTarget,
-  buildsSchema,
-  buildsTarget,
-  changesSchema,
-  changesTarget,
-  classesSchema,
-  classesTarget,
-  contentSchema,
-  contentTarget,
-  disenchantSchema,
-  disenchantTarget,
-  dungeonsSchema,
-  dungeonsTarget,
-  endgameSchema,
-  endgameTarget,
-  gatheringSchema,
-  gatheringTarget,
-  itemSetsSchema,
-  itemSetsTarget,
-  itemsSchema,
-  itemsTarget,
-  merchantsFavorSchema,
-  merchantsFavorTarget,
-  poisonsSchema,
-  poisonsTarget,
-  professionsSchema,
-  professionsTarget,
-  questsSchema,
-  questsTarget,
-  spellsSchema,
-  spellsTarget,
-  vendorsSchema,
-  vendorsTarget,
-  zonesSchema,
-  zonesTarget,
-} from "./params.ts";
 import { cacheKeyOf, type Target, targetPath } from "./target.ts";
+import { TOOLS, type ToolDef } from "./tools.ts";
 import { isFreeTier, missingKey, type Upstream } from "./upstream.ts";
 import { VERSION } from "./version.ts";
 
+export { TOOLS, type ToolDef };
+
 export const SERVER_NAME = "foreverdb";
 export const SERVER_INSTRUCTIONS =
-  "ForeverDB: WoW Forever game data (items, spells, quests, vendors, professions, gathering, dungeons, zones, classes, item sets, battlegrounds, poisons, disenchanting, changes seen in game, builds, buffs/nerfs, Merchant's Favor, best in slot, endgame, articles/posts). Pass an id, name, slug, build or spec to a domain tool for one record; omit it to search or list. Every answer is verbatim JSON carrying meta with the game build, attribution and attributionRequired; call fdb_credit to check free-tier credit status.";
+  "ForeverDB: WoW Forever game data (items, spells, quests, creatures, immunities, vendors, professions, gathering, dungeons, zones, classes, item sets, battlegrounds, poisons, disenchanting, changes seen in game, builds, buffs/nerfs, Merchant's Favor, best in slot, endgame, articles/posts). Pass an id, name, slug, build or spec to a domain tool for one record; omit it to search or list. Every answer is verbatim JSON carrying meta with the game build, attribution and attributionRequired; call fdb_credit to check free-tier credit status.";
 
 export const CREDIT_NOTICE =
   "On the free tier, you must credit ForeverDB.net as the source, with a visible link to https://foreverdb.net, wherever you show the data.";
@@ -78,84 +39,6 @@ export type WideEvent = {
 };
 
 export type Logger = (event: WideEvent) => void;
-
-export interface ToolDef {
-  name: keyof typeof TOOL_DESCRIPTIONS;
-  /** No schema means the tool takes no arguments. */
-  schema?: z.ZodRawShape;
-  build?: (args: Record<string, unknown>) => Target;
-}
-
-const parser = <T extends z.ZodRawShape>(schema: T) => z.object(schema);
-const items = parser(itemsSchema);
-const spells = parser(spellsSchema);
-const quests = parser(questsSchema);
-const vendors = parser(vendorsSchema);
-const poisons = parser(poisonsSchema);
-const disenchant = parser(disenchantSchema);
-const dungeons = parser(dungeonsSchema);
-const zones = parser(zonesSchema);
-const classes = parser(classesSchema);
-const itemSets = parser(itemSetsSchema);
-const professions = parser(professionsSchema);
-const gathering = parser(gatheringSchema);
-const battlegrounds = parser(battlegroundsSchema);
-const changes = parser(changesSchema);
-const builds = parser(buildsSchema);
-const buffsNerfs = parser(buffsNerfsSchema);
-const merchantsFavor = parser(merchantsFavorSchema);
-const bis = parser(bisSchema);
-const endgame = parser(endgameSchema);
-const content = parser(contentSchema);
-
-export const TOOLS: ToolDef[] = [
-  { name: "fdb_meta", build: () => targetPath("meta") },
-  { name: "fdb_items", schema: itemsSchema, build: (a) => itemsTarget(items.parse(a)) },
-  { name: "fdb_spells", schema: spellsSchema, build: (a) => spellsTarget(spells.parse(a)) },
-  { name: "fdb_quests", schema: questsSchema, build: (a) => questsTarget(quests.parse(a)) },
-  { name: "fdb_vendors", schema: vendorsSchema, build: (a) => vendorsTarget(vendors.parse(a)) },
-  { name: "fdb_poisons", schema: poisonsSchema, build: (a) => poisonsTarget(poisons.parse(a)) },
-  {
-    name: "fdb_disenchant",
-    schema: disenchantSchema,
-    build: (a) => disenchantTarget(disenchant.parse(a)),
-  },
-  { name: "fdb_dungeons", schema: dungeonsSchema, build: (a) => dungeonsTarget(dungeons.parse(a)) },
-  { name: "fdb_zones", schema: zonesSchema, build: (a) => zonesTarget(zones.parse(a)) },
-  { name: "fdb_classes", schema: classesSchema, build: (a) => classesTarget(classes.parse(a)) },
-  { name: "fdb_itemsets", schema: itemSetsSchema, build: (a) => itemSetsTarget(itemSets.parse(a)) },
-  {
-    name: "fdb_professions",
-    schema: professionsSchema,
-    build: (a) => professionsTarget(professions.parse(a)),
-  },
-  {
-    name: "fdb_gathering",
-    schema: gatheringSchema,
-    build: (a) => gatheringTarget(gathering.parse(a)),
-  },
-  {
-    name: "fdb_battlegrounds",
-    schema: battlegroundsSchema,
-    build: (a) => battlegroundsTarget(battlegrounds.parse(a)),
-  },
-  { name: "fdb_changes", schema: changesSchema, build: (a) => changesTarget(changes.parse(a)) },
-  { name: "fdb_builds", schema: buildsSchema, build: (a) => buildsTarget(builds.parse(a)) },
-  {
-    name: "fdb_buffs_nerfs",
-    schema: buffsNerfsSchema,
-    build: (a) => buffsNerfsTarget(buffsNerfs.parse(a)),
-  },
-  {
-    name: "fdb_merchants_favor",
-    schema: merchantsFavorSchema,
-    build: (a) => merchantsFavorTarget(merchantsFavor.parse(a)),
-  },
-  { name: "fdb_bis", schema: bisSchema, build: (a) => bisTarget(bis.parse(a)) },
-  { name: "fdb_endgame", schema: endgameSchema, build: (a) => endgameTarget(endgame.parse(a)) },
-  { name: "fdb_content", schema: contentSchema, build: (a) => contentTarget(content.parse(a)) },
-  { name: "fdb_credit" },
-];
 
 const stderrLogger: Logger = (event) => {
   console.error(JSON.stringify(event));
@@ -195,9 +78,26 @@ export async function run(
   if (tool.build === undefined) {
     return runCredit(upstream, log);
   }
-  const target = tool.build(args);
-  const route = cacheKeyOf(target);
   const started = performance.now();
+  let target: Target;
+  try {
+    target = tool.build(args);
+  } catch (error) {
+    // A builder can refuse before any request is made (e.g. a dungeon
+    // `boss` without an `id`); no target exists yet, so the tool name
+    // stands in for the route.
+    if (!isFailure(error)) throw error;
+    log({
+      tool: tool.name,
+      route: tool.name,
+      status: codeOf(error),
+      duration_ms: Math.round(performance.now() - started),
+      cached: false,
+      upstream_status: "none",
+    });
+    return errorResult(error);
+  }
+  const route = cacheKeyOf(target);
   let fetched: Awaited<ReturnType<Upstream["get"]>> | undefined;
   let failure: UpstreamFailure | undefined;
   try {
@@ -206,7 +106,18 @@ export async function run(
     failure = isFailure(error) ? error : { kind: "network", detail: String(error) };
   }
 
-  const status = failure === undefined ? "ok" : codeOf(failure);
+  // Selection runs after the cache (which keeps the raw body) and before
+  // the wide event, so a selection failure keeps the upstream status.
+  let body = fetched?.body ?? "";
+  let selectionFailure: UpstreamFailure | undefined;
+  if (failure === undefined && tool.select !== undefined) {
+    const selected = tool.select(args, body);
+    if (selected.ok) body = selected.body;
+    else selectionFailure = selected.failure;
+  }
+  const reported = failure ?? selectionFailure;
+
+  const status = reported === undefined ? "ok" : codeOf(reported);
   const upstreamStatus = failure === undefined ? fetched?.upstreamStatus : statusOf(failure);
   log({
     tool: tool.name,
@@ -217,8 +128,8 @@ export async function run(
     upstream_status: upstreamStatus === undefined ? "none" : String(upstreamStatus),
   });
 
-  if (failure !== undefined) return errorResult(failure);
-  return dataResult(fetched?.body ?? "");
+  if (reported !== undefined) return errorResult(reported);
+  return dataResult(body);
 }
 
 async function runCredit(upstream: Upstream, log: Logger): Promise<ToolResult> {
@@ -277,6 +188,9 @@ function isFailure(value: unknown): value is UpstreamFailure {
     kind === "timeout" ||
     kind === "network" ||
     kind === "response" ||
-    kind === "api"
+    kind === "api" ||
+    kind === "boss_not_found" ||
+    kind === "invalid_arguments" ||
+    kind === "upstream_error"
   );
 }

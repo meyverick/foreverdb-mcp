@@ -1,4 +1,4 @@
-// Zod input schemas for the twenty game-data MCP tools.
+// Zod input schemas for the twenty-two game-data MCP tools.
 // Closed API enums and numeric bounds are validated locally before hitting the API.
 
 import { z } from "zod";
@@ -37,6 +37,53 @@ export const questsSchema = {
   minLevel: u32().optional().describe("Quest level at least."),
   maxLevel: u32().optional().describe("Quest level at most."),
   side: z.string().optional().describe("alliance or horde."),
+  rewardItem: u32().optional().describe("Item id: only quests that reward this item."),
+  limit: limit().optional(),
+  offset: offset().optional(),
+  lang: lang().optional(),
+};
+
+export const creaturesSchema = {
+  id: u32()
+    .optional()
+    .describe("Creature id: return one creature with its drops and immunities instead of a list."),
+  q: z.string().optional().describe("Name contains."),
+  zone: z.string().optional().describe("Map id, or part of a zone's name."),
+  rare: z.boolean().optional().describe("true: only rare creatures."),
+  boss: z.boolean().optional().describe("true: only boss creatures."),
+  limit: limit().optional(),
+  offset: offset().optional(),
+  lang: lang().optional(),
+};
+
+export const immunitiesSchema = {
+  q: z.string().optional().describe("Creature name contains."),
+  school: z
+    .enum(["physical", "holy", "fire", "nature", "frost", "shadow", "arcane"])
+    .optional()
+    .describe("Immune to this school, e.g. fire."),
+  mechanic: z
+    .string()
+    .optional()
+    .describe(
+      "Immune to this mechanic, e.g. bleeding, stunned, fleeing, rooted, ensnared or polymorphed.",
+    ),
+  blocked: z
+    .enum(["curse", "damageovertime", "faeriefire"])
+    .optional()
+    .describe(
+      "A blocked spell of this kind seen in players' logs (a sighting, not a confirmed immunity), e.g. curse.",
+    ),
+  type: z
+    .string()
+    .optional()
+    .describe("The creature's type in Classic, e.g. elemental, totem or mechanical."),
+  source: z
+    .enum(["forever", "classic"])
+    .optional()
+    .describe(
+      "Data source: forever (players' combat logs) or classic (CMaNGOS, not confirmed in Forever).",
+    ),
   limit: limit().optional(),
   offset: offset().optional(),
   lang: lang().optional(),
@@ -44,6 +91,14 @@ export const questsSchema = {
 
 export const vendorsSchema = {
   id: u32().optional().describe("Vendor id: return one vendor with its stock instead of a list."),
+  ids: z
+    .array(u32())
+    .min(1)
+    .max(10)
+    .optional()
+    .describe(
+      "1 to 10 vendor ids: return those vendors with their stock in one call. id wins when both are given.",
+    ),
   q: z.string().optional().describe("Name or title contains."),
   zone: z.string().optional().describe("Zone name contains."),
   seen: z.boolean().optional().describe("true: only vendors seen in Forever."),
@@ -64,6 +119,12 @@ export const dungeonsSchema = {
   id: u32()
     .optional()
     .describe("Dungeon id: return one dungeon with bosses and loot instead of a list."),
+  boss: z
+    .string()
+    .optional()
+    .describe(
+      'Boss name (case-insensitive exact or unique part of the name) or "trash": only that boss\'s full loot, or the trash loot alone. Requires id.',
+    ),
   limit: limit().optional(),
   offset: offset().optional(),
   lang: lang().optional(),

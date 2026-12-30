@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.4.0 - 2026-12-30
+
+### Added
+- `fdb_creatures` tool: list creatures filtered by `q`, `zone`, `rare`, `boss` and paging, and fetch
+  one creature by `id` with its drops and immunities (a detail lists at most 60 drops).
+- `fdb_immunities` tool: list creature immunities filtered by `q`, `school`, `mechanic`, `blocked`,
+  `type`, `source` and paging.
+- `rewardItem` parameter on `fdb_quests`, to find the quests that give an item.
+- `ids` parameter on `fdb_vendors` (1 to 10 ids), to fetch several vendors with their stock in one
+  call; a single `id` still takes precedence.
+- `boss` parameter on `fdb_dungeons` (with `id`; a boss name or `"trash"`), returning only the
+  selected boss's loot, or only the trash loot, with `meta` unchanged. The unfiltered full loot
+  table is never returned. New error codes: `boss_not_found` when the name matches no single boss
+  and `invalid_arguments` when `boss` is passed without `id`; an unexpected full loot answer returns
+  the existing `upstream_error` code instead of the unfiltered table.
+
+### Changed
+- Tool descriptions now name newer upstream fields: random bonuses, differences from Classic and
+  use requirements on items, rewards, objectives and requirements on quests, per-area data revisions
+  on meta, `stockHash` on vendors, and `chanceSource` on creatures.
+- Documentation now states that new ForeverDB accounts need an active paid subscription (calls
+  without one answer `402 subscription_required`), while existing free keys keep the credit rule and
+  their own limits, which the service reports in its response headers.
+
 ## 0.3.1 - 2026-12-10
 
 ### Changed

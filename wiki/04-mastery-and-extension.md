@@ -52,7 +52,7 @@ to make an upgrade deliberate, so document a pin when predictability matters:
   "mcpServers": {
     "foreverdb": {
       "command": "bunx",
-      "args": ["foreverdb-mcp@0.3.0", "--key", "fdb_your-key"]
+      "args": ["foreverdb-mcp@0.4.0", "--key", "fdb_your-key"]
     }
   }
 }
@@ -64,9 +64,10 @@ Never re-publish a tag: the integrity hash and the provenance attestation both d
 
 1. Add the zod schema in `src/schemas.ts`, describing each field; the client sees that text.
 2. Give it a target builder in `src/params.ts`, including the identity path when one exists.
-3. Register the tool in `src/server.ts` with read-only annotations and a description in
-   `src/descriptions.ts` that names the filters and key fields, and add the parameters to
-   `test/fixtures/tool-surface.ts`.
+3. Register the tool in `src/tools.ts` and add its parameters to `test/fixtures/tool-surface.ts`,
+   with a description in `src/descriptions.ts` that names the filters and key fields. `src/server.ts`
+   applies the read-only annotations to every tool at registration, so they are not written in
+   `src/tools.ts`.
 4. Add a wire case for every parameter branch to `test/fixtures/wire.ts` and re-seal `FIXTURE_DIGEST`
    in `test/parity.fixtures.ts`.
 5. Extend `test/tools.test.ts` if the new tool has custom behavior, then run the full gate.
@@ -75,7 +76,7 @@ A lookup with no wire case is a lookup where a typo becomes a 404 that only user
 
 ## Why the Fixtures Are the Contract
 
-The contract snapshot seals all twenty-two tools — every description, parameter list, wire URL branch,
+The contract snapshot seals all twenty-four tools — every description, parameter list, wire URL branch,
 and error code/message — under a static SHA-256 digest. Re-sealing the digest is deliberate, so an
 accidental drift turns into a failing test instead of a quiet behavior change in production.
 
@@ -85,7 +86,10 @@ accidental drift turns into a failing test instead of a quiet behavior change in
 | --- | --- | --- |
 | `missing_api_key` on every call | no `--key` argument and no `FOREVERDB_API_KEY` | supply either one and restart the client |
 | `bad_key` | key revoked, mistyped, or from another account | issue a new key |
-| `subscription_required` | free-tier daily/plan limit reached (HTTP 402) | wait for reset or upgrade your ForeverDB API plan |
+| `subscription_required` | no active subscription for this key (HTTP 402) — including a new account without a paid plan | start or renew a paid ForeverDB subscription |
+| `invalid_arguments` | `boss` passed to `fdb_dungeons` without a dungeon `id` | supply both `id` and `boss` |
+| `boss_not_found` | the `boss` name matches no boss, or more than one boss, in that dungeon | retry with an exact boss name from the list in the error; no loot data is returned |
+| `upstream_error` | a full dungeon loot answer did not contain the expected boss list | retry later; the unfiltered loot table is never returned as a fallback |
 | `rate_limit` persists | a script ignoring the minute or daily ceiling | back off, batch requests, rely on the minute cache |
 | `timeout` on large lists | narrow the query or page with `limit`/`offset` | smaller requests, not longer timeouts |
 | Client reports the command is missing | `bunx` not on the client's `PATH` | use Bun's absolute path for that client only |

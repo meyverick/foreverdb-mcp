@@ -6,7 +6,10 @@ export type UpstreamFailure =
   | { kind: "timeout" }
   | { kind: "network"; detail: string }
   | { kind: "response"; status: number }
-  | { kind: "api"; status: number; code: string; message: string };
+  | { kind: "api"; status: number; code: string; message: string }
+  | { kind: "boss_not_found"; boss: string; bosses: string[] }
+  | { kind: "invalid_arguments"; message: string }
+  | { kind: "upstream_error"; message: string };
 
 /** Parses the API's `{"error": {"code", "message"}}` document. */
 export function apiError(body: string): { code: string; message: string } | null {
@@ -68,6 +71,12 @@ export function codeOf(failure: UpstreamFailure): string {
       return "network_error";
     case "api":
       return failure.code;
+    case "boss_not_found":
+      return "boss_not_found";
+    case "invalid_arguments":
+      return "invalid_arguments";
+    case "upstream_error":
+      return "upstream_error";
     case "response":
       return failure.status >= 500 ? "upstream_unavailable" : "upstream_error";
   }
@@ -88,6 +97,14 @@ export function messageOf(failure: UpstreamFailure): string {
     case "network":
       return `Could not reach the ForeverDB API: ${failure.detail}`;
     case "api":
+      return failure.message;
+    case "boss_not_found": {
+      const names = failure.bosses.length > 0 ? failure.bosses.join(", ") : "(none)";
+      return `No single boss in this dungeon matches "${failure.boss}". Bosses: ${names}.`;
+    }
+    case "invalid_arguments":
+      return failure.message;
+    case "upstream_error":
       return failure.message;
     case "response":
       return `The ForeverDB API answered HTTP ${failure.status}.`;

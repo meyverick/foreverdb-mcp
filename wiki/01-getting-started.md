@@ -17,6 +17,12 @@ The data service requires a personal key. Log in with Battle.net and request dev
 https://foreverdb.net/auth/login?next=%2Fdevelopers. Keys look like `fdb_` followed by an account prefix and
 a secret; treat yours like a password, because anyone who has it can spend your request budget.
 
+New accounts need an active paid subscription: without one, calls answer `402 subscription_required`.
+The Standard plan is $5.99/month (10,000 requests a day, 60 a minute) and Plus is $14.99/month
+(50,000 a day, 120 a minute). Existing free keys keep the credit rule described below and their own
+limits, which the service reports in its response headers — for example, the free key seen on
+2026-12-30 reported 30 a minute and 5,000 a day.
+
 ## 2. Install the Program
 
 There is nothing to download and nothing to unpack. The server is a published package that runs
@@ -75,12 +81,13 @@ what can it disenchant into?" A working setup answers with stats and build metad
 the key is missing — which is the program telling you exactly what it needs, and naming both ways to
 give it.
 
-## 5. Credit on the Free Tier
+## 5. Credit for Existing Free Keys
 
-On the free tier, you must credit ForeverDB.net as the source with a visible link to
-`https://foreverdb.net` wherever you show the data (on paid plans it is optional). Every response
-carries `meta.attribution` and `meta.attributionRequired`, and the `fdb_credit` tool reports the policy
-and your active key's tier.
+If your key is an existing free key, you must credit ForeverDB.net as the source with a visible link to
+`https://foreverdb.net` wherever you show the data. With an active paid subscription, crediting
+ForeverDB.net is optional; any other access needs a visible credit. Every response carries
+`meta.attribution` and `meta.attributionRequired`, and the `fdb_credit` tool reports the policy and
+your active key's tier.
 
 ## Where to Go Next
 

@@ -38,4 +38,4 @@ export function fixtureDigest(): string {
 }
 
 /** sha256 over the canonical form of the whole snapshot. */
-export const FIXTURE_DIGEST = "f76e3312c4796cff4e91c51eb6d8fe4cf70a9d921a81d2b31bf1674e372de6d8";
+export const FIXTURE_DIGEST = "afe36293cddc709e6d3ae112ec22ac07fa0ef5233766f11362a0c1450ebfcaf0";

@@ -11,7 +11,7 @@ stale_after: 2027-11-01
 
 # Module Wiki — Curriculum Map
 
-The software is one program with twenty-two ways to ask for data. Work down the tiers and stop when
+The software is one program with twenty-four ways to ask for data. Work down the tiers and stop when
 your question is answered.
 
 | Tier | Page | What you get |
@@ -28,9 +28,11 @@ your question is answered.
 
 ## The One Thing to Remember
 
-On the free tier, you must credit ForeverDB.net with a visible link to https://foreverdb.net wherever
-you show the data (on paid plans credit is optional). Every API response carries `meta.attribution` and
-`meta.attributionRequired`, and the `fdb_credit` tool reports the policy and your key's tier.
+New accounts need an active paid subscription to use the data service. If your key is an existing
+free key, you must credit ForeverDB.net with a visible link to https://foreverdb.net wherever you
+show the data; with an active paid subscription, crediting ForeverDB.net is optional. Every API
+response carries `meta.attribution` and `meta.attributionRequired`, and the `fdb_credit` tool reports
+the policy and your key's tier.
 
 ## What This Program Is Not
 

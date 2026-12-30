@@ -1,5 +1,5 @@
 // Guards the v1 contract: the snapshot in `parity.fixtures.ts` seals the
-// 22-tool surface, wire URLs, and error classification table.
+// 24-tool surface, wire URLs, and error classification table.
 
 import { describe, expect, test } from "bun:test";
 
@@ -19,7 +19,7 @@ describe("contract snapshot", () => {
     expect(fixtureDigest()).toBe(FIXTURE_DIGEST);
   });
 
-  test("describes exactly the twenty-two read-only tools", () => {
+  test("describes exactly the twenty-four read-only tools", () => {
     expect(Object.keys(TOOL_DESCRIPTIONS).sort()).toEqual([
       "fdb_battlegrounds",
       "fdb_bis",
@@ -28,11 +28,13 @@ describe("contract snapshot", () => {
       "fdb_changes",
       "fdb_classes",
       "fdb_content",
+      "fdb_creatures",
       "fdb_credit",
       "fdb_disenchant",
       "fdb_dungeons",
       "fdb_endgame",
       "fdb_gathering",
+      "fdb_immunities",
       "fdb_items",
       "fdb_itemsets",
       "fdb_merchants_favor",
@@ -45,6 +47,36 @@ describe("contract snapshot", () => {
       "fdb_zones",
     ]);
     expect(Object.keys(TOOL_PARAMETERS).sort()).toEqual(Object.keys(TOOL_DESCRIPTIONS).sort());
+  });
+
+  test("descriptions name the newer upstream fields", () => {
+    const items = TOOL_DESCRIPTIONS.fdb_items ?? "";
+    expect(items).toContain("random bonuses");
+    expect(items).toContain("hasRandomBonus");
+    expect(items).toContain("randomBonuses");
+    expect(items).toContain("differences from Classic");
+    expect(items).toContain("changedFromClassic");
+    expect(items).toContain("newInForever");
+    expect(items).toContain("classicEra");
+    expect(items).toContain("since the last BETA build");
+    expect(items).toContain("use requirements");
+    const quests = TOOL_DESCRIPTIONS.fdb_quests ?? "";
+    expect(quests).toContain("rewards");
+    expect(quests).toContain("objectives");
+    expect(quests).toContain("requirements");
+    expect(TOOL_DESCRIPTIONS.fdb_meta ?? "").toContain("per-area data revisions");
+    expect(TOOL_DESCRIPTIONS.fdb_meta ?? "").toContain("dataUpdates");
+    expect(TOOL_DESCRIPTIONS.fdb_vendors ?? "").toContain("stockHash");
+    const creatures = TOOL_DESCRIPTIONS.fdb_creatures ?? "";
+    expect(creatures).toContain("chancePercent");
+    expect(creatures).toContain("chanceSource");
+    expect(creatures).toContain("worldDrop");
+    expect(creatures).toContain("at most 60 drops");
+    const immunities = TOOL_DESCRIPTIONS.fdb_immunities ?? "";
+    expect(immunities).toContain("sometimesSchools");
+    expect(immunities).toContain("blockedSpells");
+    expect(immunities).toContain("CMaNGOS");
+    expect(immunities).not.toContain("resist");
   });
 
   test("every description is present and non-empty", () => {
@@ -71,6 +103,8 @@ describe("contract snapshot", () => {
       "network_error",
       "upstream_unavailable",
       "upstream_error",
+      "boss_not_found",
+      "invalid_arguments",
       "rate_limit",
       "subscription_required",
     ]) {

@@ -1,9 +1,13 @@
 // Target builders mapping validated tool arguments to upstream API paths and queries.
 //
 // Wire quirks are deliberate: `seen` sends `true`/`false`, `verified` sends
-// `1`/`0`, `easy` sends `1` only when true, `new` stays `new`.
+// `1`/`0`, `easy` sends `1` only when true, `new` stays `new`. Creature
+// `rare`/`boss` are sent only when true (the API silently ignores `false`),
+// vendor `ids` is comma-joined, and dungeon `boss` turns on `loot=full`.
 
 import type { z } from "zod";
+
+import type { UpstreamFailure } from "./errors.ts";
 
 import type {
   battlegroundsSchema,
@@ -13,10 +17,12 @@ import type {
   changesSchema,
   classesSchema,
   contentSchema,
+  creaturesSchema,
   disenchantSchema,
   dungeonsSchema,
   endgameSchema,
   gatheringSchema,
+  immunitiesSchema,
   itemSetsSchema,
   itemsSchema,
   merchantsFavorSchema,
@@ -34,6 +40,7 @@ export * from "./schemas.ts";
 const text = (value?: boolean): string | undefined => flagOf(value, "true", "false");
 const bit = (value?: boolean): string | undefined => flagOf(value, "1", "0");
 const oneOnly = (value?: boolean): string | undefined => (value === true ? "1" : undefined);
+const trueOnly = (value?: boolean): string | undefined => (value === true ? "true" : undefined);
 
 function flagOf(value: boolean | undefined, yes: string, no: string): string | undefined {
   if (value === undefined) return undefined;
@@ -79,6 +86,34 @@ export function questsTarget(p: Infer<typeof questsSchema>): Target {
   target = withQuery(target, "minLevel", p.minLevel);
   target = withQuery(target, "maxLevel", p.maxLevel);
   target = withQuery(target, "side", p.side);
+  target = withQuery(target, "rewardItem", p.rewardItem);
+  target = withQuery(target, "limit", p.limit);
+  target = withQuery(target, "offset", p.offset);
+  return withQuery(target, "lang", p.lang);
+}
+
+export function creaturesTarget(p: Infer<typeof creaturesSchema>): Target {
+  if (p.id !== undefined) {
+    return withQuery(targetPath("creatures", String(p.id)), "lang", p.lang);
+  }
+  let target = targetPath("creatures");
+  target = withQuery(target, "q", p.q);
+  target = withQuery(target, "zone", p.zone);
+  target = withQuery(target, "rare", trueOnly(p.rare));
+  target = withQuery(target, "boss", trueOnly(p.boss));
+  target = withQuery(target, "limit", p.limit);
+  target = withQuery(target, "offset", p.offset);
+  return withQuery(target, "lang", p.lang);
+}
+
+export function immunitiesTarget(p: Infer<typeof immunitiesSchema>): Target {
+  let target = targetPath("immunities");
+  target = withQuery(target, "q", p.q);
+  target = withQuery(target, "school", p.school);
+  target = withQuery(target, "mechanic", p.mechanic);
+  target = withQuery(target, "blocked", p.blocked);
+  target = withQuery(target, "type", p.type);
+  target = withQuery(target, "source", p.source);
   target = withQuery(target, "limit", p.limit);
   target = withQuery(target, "offset", p.offset);
   return withQuery(target, "lang", p.lang);
@@ -92,6 +127,11 @@ export function vendorsTarget(p: Infer<typeof vendorsSchema>): Target {
   target = withQuery(target, "q", p.q);
   target = withQuery(target, "zone", p.zone);
   target = withQuery(target, "seen", text(p.seen));
+  target = withQuery(
+    target,
+    "ids",
+    p.ids !== undefined && p.ids.length > 0 ? p.ids.join(",") : undefined,
+  );
   target = withQuery(target, "limit", p.limit);
   target = withQuery(target, "offset", p.offset);
   return withQuery(target, "lang", p.lang);
@@ -106,7 +146,19 @@ export function disenchantTarget(p: Infer<typeof disenchantSchema>): Target {
 }
 
 export function dungeonsTarget(p: Infer<typeof dungeonsSchema>): Target {
+  if (p.boss !== undefined && p.id === undefined) {
+    const failure: UpstreamFailure = {
+      kind: "invalid_arguments",
+      message: "`id` is required when `boss` is given.",
+    };
+    throw failure;
+  }
   if (p.id !== undefined) {
+    if (p.boss !== undefined) {
+      let target = targetPath("dungeons", String(p.id));
+      target = withQuery(target, "loot", "full");
+      return withQuery(target, "lang", p.lang);
+    }
     return withQuery(targetPath("dungeons", String(p.id)), "lang", p.lang);
   }
   let target = targetPath("dungeons");

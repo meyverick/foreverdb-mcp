@@ -1,4 +1,4 @@
-// Wire contract snapshot for all 21 API-backed tools against https://api.foreverdb.net/api/v1.
+// Wire contract snapshot for all 23 API-backed tools against https://api.foreverdb.net/api/v1.
 // One expected absolute URL per tool and per parameter branch.
 
 export interface UrlCase {
@@ -75,6 +75,58 @@ export const URL_CASES: UrlCase[] = [
     url: `${BASE}/quests?q=tough&zone=elwynn&minLevel=1&maxLevel=10&side=alliance&limit=50&offset=50&lang=fr`,
   },
   {
+    tool: "fdb_quests",
+    branch: "list+rewardItem",
+    args: { rewardItem: 19019 },
+    url: `${BASE}/quests?rewardItem=19019`,
+  },
+  {
+    tool: "fdb_creatures",
+    branch: "detail",
+    args: { id: 639 },
+    url: `${BASE}/creatures/639`,
+  },
+  {
+    tool: "fdb_creatures",
+    branch: "list+rare-true",
+    args: { q: "hogger", rare: true, limit: 5 },
+    url: `${BASE}/creatures?q=hogger&rare=true&limit=5`,
+  },
+  {
+    tool: "fdb_creatures",
+    branch: "list+all-filters",
+    args: { q: "hogger", zone: "elwynn", rare: true, boss: true, limit: 5, offset: 10, lang: "de" },
+    url: `${BASE}/creatures?q=hogger&zone=elwynn&rare=true&boss=true&limit=5&offset=10&lang=de`,
+  },
+  {
+    tool: "fdb_creatures",
+    branch: "list+false-flags-omitted",
+    args: { rare: false, boss: false },
+    url: `${BASE}/creatures`,
+  },
+  {
+    tool: "fdb_immunities",
+    branch: "filtered",
+    args: { school: "fire", source: "forever" },
+    url: `${BASE}/immunities?school=fire&source=forever`,
+  },
+  {
+    tool: "fdb_immunities",
+    branch: "list+all-filters",
+    args: {
+      q: "hogger",
+      school: "fire",
+      mechanic: "burn",
+      blocked: "curse",
+      type: "magic",
+      source: "classic",
+      limit: 5,
+      offset: 5,
+      lang: "fr",
+    },
+    url: `${BASE}/immunities?q=hogger&school=fire&mechanic=burn&blocked=curse&type=magic&source=classic&limit=5&offset=5&lang=fr`,
+  },
+  {
     tool: "fdb_vendors",
     branch: "detail+lang",
     args: { id: 7, lang: "de" },
@@ -91,6 +143,24 @@ export const URL_CASES: UrlCase[] = [
     branch: "list+seen-false",
     args: { seen: false },
     url: `${BASE}/vendors?seen=false`,
+  },
+  {
+    tool: "fdb_vendors",
+    branch: "list+ids",
+    args: { ids: [54, 66] },
+    url: `${BASE}/vendors?ids=54%2C66`,
+  },
+  {
+    tool: "fdb_vendors",
+    branch: "list+ids-and-filters",
+    args: { q: "smith", zone: "stormwind", seen: true, ids: [54, 66], limit: 10, offset: 0 },
+    url: `${BASE}/vendors?q=smith&zone=stormwind&seen=true&ids=54%2C66&limit=10&offset=0`,
+  },
+  {
+    tool: "fdb_vendors",
+    branch: "detail-id-wins-over-ids",
+    args: { id: 54, ids: [66], lang: "de" },
+    url: `${BASE}/vendors/54?lang=de`,
   },
   { tool: "fdb_poisons", branch: "default", args: {}, url: `${BASE}/poisons` },
   { tool: "fdb_poisons", branch: "lang", args: { lang: "es" }, url: `${BASE}/poisons?lang=es` },
@@ -112,6 +182,18 @@ export const URL_CASES: UrlCase[] = [
     branch: "detail",
     args: { id: 3, lang: "es" },
     url: `${BASE}/dungeons/3?lang=es`,
+  },
+  {
+    tool: "fdb_dungeons",
+    branch: "detail+boss-full-loot",
+    args: { id: 36, boss: "vancleef" },
+    url: `${BASE}/dungeons/36?loot=full`,
+  },
+  {
+    tool: "fdb_dungeons",
+    branch: "detail+boss-trash+lang",
+    args: { id: 36, boss: "Trash", lang: "es" },
+    url: `${BASE}/dungeons/36?loot=full&lang=es`,
   },
   {
     tool: "fdb_zones",

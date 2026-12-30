@@ -434,5 +434,11 @@ function failureFor(entry: (typeof ERROR_CASES)[number]): UpstreamFailure {
       return { kind: "network", detail: "connection refused" };
     case "response":
       return classify(entry.status, entry.retryAfter, entry.body ?? "");
+    case "boss_not_found":
+      return { kind: "boss_not_found", boss: entry.boss ?? "", bosses: entry.bosses ?? [] };
+    case "invalid_arguments":
+      return { kind: "invalid_arguments", message: entry.localMessage ?? "" };
+    case "upstream_error":
+      return { kind: "upstream_error", message: entry.localMessage ?? "" };
   }
 }

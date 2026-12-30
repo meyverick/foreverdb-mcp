@@ -4,8 +4,10 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 
-import { TOOLS } from "../src/server.ts";
+import { codeOf, messageOf, type UpstreamFailure } from "../src/errors.ts";
+import { dungeonsTarget } from "../src/params.ts";
 import { urlOf } from "../src/target.ts";
+import { TOOLS } from "../src/tools.ts";
 import {
   BASE_URL,
   ENCODING_CASES,
@@ -86,5 +88,26 @@ describe("target builders", () => {
       schemas.get("fdb_builds")?.parse({ build: "latest", change: "modified" }),
     ).toThrow();
     expect(() => schemas.get("fdb_buffs_nerfs")?.parse({ direction: "rework" })).toThrow();
+    expect(() => schemas.get("fdb_immunities")?.parse({ school: "air" })).toThrow();
+    expect(() => schemas.get("fdb_immunities")?.parse({ blocked: "silence" })).toThrow();
+    expect(() => schemas.get("fdb_immunities")?.parse({ source: "retail" })).toThrow();
+    expect(() => schemas.get("fdb_quests")?.parse({ rewardItem: -1 })).toThrow();
+    expect(() => schemas.get("fdb_vendors")?.parse({ ids: [] })).toThrow();
+    expect(() =>
+      schemas.get("fdb_vendors")?.parse({ ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }),
+    ).toThrow();
+  });
+
+  test("a dungeon boss without an id is invalid_arguments before any request", () => {
+    let caught: unknown;
+    try {
+      dungeonsTarget({ boss: "Beta" });
+    } catch (error) {
+      caught = error;
+    }
+    expect(caught).toBeDefined();
+    const failure = caught as UpstreamFailure;
+    expect(codeOf(failure)).toBe("invalid_arguments");
+    expect(messageOf(failure)).toContain("`id` is required");
   });
 });

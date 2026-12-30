@@ -1,22 +1,27 @@
-// Tool descriptions for the twenty-two read-only ForeverDB MCP tools.
+// Tool descriptions for the twenty-four read-only ForeverDB MCP tools.
 // `parity.test.ts` and `tools.test.ts` assert that `test/fixtures/tool-surface.ts` stays in sync.
 
 export const TOOL_DESCRIPTIONS = {
-  fdb_meta: "ForeverDB: the client build, level cap and how many of each thing there are.",
+  fdb_meta:
+    "ForeverDB: the client build, level cap, per-area data revisions (dataUpdates) and how many of each thing there are.",
   fdb_items:
-    "Items from the WoW Forever client, by id ascending (includes betaEvent and speculation/speculationReasons availability warnings). Filters: q (name contains), quality (0 Poor .. 5 Legendary), class (item class id), slot (inventory type id), minLevel, maxLevel, limit (1-100), offset, lang (en, es, es-MX, de, fr). Pass id for one item: stats, damage, speed, binding, sell price, effects, disenchant results, liveClient diffs and dataFromBuild.",
+    "Items from the WoW Forever client, by id ascending (includes betaEvent and speculation/speculationReasons availability warnings). Filters: q (name contains), quality (0 Poor .. 5 Legendary), class (item class id), slot (inventory type id), minLevel, maxLevel, limit (1-100), offset, lang (en, es, es-MX, de, fr). Pass id for one item: stats, damage, speed, binding, sell price, effects, use requirements, random bonuses (hasRandomBonus, randomBonuses), disenchant results, differences from Classic (changedFromClassic, newInForever, classicEra for Classic Era values), liveClient changes since the last BETA build and dataFromBuild.",
   fdb_spells:
     "Spells and abilities from the client, by id ascending. Filters: q (name contains), limit (1-100), offset, lang. Pass id for one spell: rank, description, icon, school, cast time, range, cooldown, required level, base costs and liveClient diffs.",
   fdb_quests:
-    "Quests with ForeverDB's guide and where they start and end. Filters: q (name contains), zone, minLevel, maxLevel, side (alliance or horde), limit (1-100), offset, lang. Pass id for one quest: chain (previous/next, where Offered after is observed offer order), questLine, starts and ends with NPC, object or item, map location and source.",
+    "Quests with ForeverDB's guide and where they start and end. Filters: q (name contains), zone, minLevel, maxLevel, side (alliance or horde), rewardItem (item id: only quests that reward it), limit (1-100), offset, lang. Pass id for one quest: rewards, objectives and requirements, chain (previous/next, where Offered after is observed offer order), questLine, starts and ends with NPC, object or item, map location and source.",
+  fdb_creatures:
+    "Creatures that drop items, including rares and bosses: levels, spawn locations and immunities. Filters: q (name contains), zone (map id, or part of a zone's name), rare (true: only rare creatures), boss (true: only boss creatures), limit (1-100), offset, lang. Pass id for one creature: its drops (at most 60 drops are listed, each with chancePercent, chanceSource and worldDrop) and immunities.",
+  fdb_immunities:
+    "Creature immunities: schools, sometimesSchools, mechanics and blockedSpells (blockedSpells are raw sightings in players' logs, not confirmed immunities). Filters: q (name contains), school (immune to this school: physical, holy, fire, nature, frost, shadow or arcane), mechanic (immune to this mechanic, e.g. bleeding or stunned), blocked (a blocked spell of this kind seen in players' logs, e.g. curse), type (the creature's Classic type, e.g. elemental, totem or mechanical), source (forever: players' combat logs; classic: CMaNGOS, not confirmed in Forever), limit (1-100), offset, lang. An empty list means nothing was seen for that creature.",
   fdb_vendors:
-    "Vendors with where they stand and their reputation faction. Filters: q (name or title contains), zone, seen (true: only seen in Forever), limit (1-100), offset, lang. Pass id for one vendor: everything they sell with copper prices, non-gold costs, stockLists and notEveryoneSees.",
+    "Vendors with where they stand and their reputation faction. Filters: q (name or title contains), zone, seen (true: only seen in Forever), ids (1-10 vendor ids: those vendors with their full stock in one call; ask only for the vendors you need, as large vendors make large answers; id wins over ids), limit (1-100), offset, lang. Pass id for one vendor: everything they sell with copper prices, non-gold costs, stockLists, stockHash and notEveryoneSees.",
   fdb_poisons:
     "Rogue poisons: how Rogues learn Poisons, every poison with reagents, skill colours and trainerCost, the trainers players saw teach it, and the trainers and poison suppliers with what they sell and unusedReagents. Optional lang.",
   fdb_disenchant:
     "Disenchanting: what uncommon, rare and epic weapons and armour disenchant into by item level, for Forever (as seen by players) and Classic. Optional lang.",
   fdb_dungeons:
-    "Dungeons and raids by lowest level first. Filters: limit (1-100), offset, lang. Pass id for one dungeon: bosses and notable loot.",
+    'Dungeons and raids by lowest level first. Filters: limit (1-100), offset, lang. Pass id for one dungeon: bosses and notable loot. Pass id with boss ("trash", or a boss name matched case-insensitively: exact, or a unique part of it) for only that boss\'s full loot table, or the trash loot alone; boss requires id.',
   fdb_zones:
     "World map zones and continents with their UiMap id (used by quests, vendors and gathering). Filters: limit (1-100), offset, lang.",
   fdb_classes:
