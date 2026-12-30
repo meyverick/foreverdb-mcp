@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   without one answer `402 subscription_required`), while existing free keys keep the credit rule and
   their own limits, which the service reports in its response headers.
 
+### Fixed
+- Identical calls made at the same time for the same data now share one upstream request instead of
+  sending duplicates (for example, parallel calls for two bosses of one dungeon).
+
 ## 0.3.1 - 2026-12-10
 
 ### Changed

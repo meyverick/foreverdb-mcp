@@ -56,6 +56,8 @@ export class Upstream {
   private readonly fetchImpl: typeof fetch;
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly adaptRate: boolean;
+  /** Identical requests already in flight, by cache key: waiters share the leader's promise. */
+  private readonly inFlight = new Map<string, Promise<Fetched>>();
   private observedTier: ObservedTier | undefined;
 
   constructor(config: Config, deps: UpstreamDeps = {}) {
@@ -83,7 +85,14 @@ export class Upstream {
     return this.observedTier;
   }
 
-  /** Fetches a target, honoring the API contract for key, budget, and caching. */
+  /**
+   * Fetches a target, honoring the API contract for key, budget, and caching.
+   * An identical request already in flight shares its promise (parallel
+   * callers make one upstream request, spend one pacing token, and the
+   * joined call reports `cached: true`); the entry is dropped when it
+   * settles, so a failure is shared by the waiters but never cached and a
+   * later call retries.
+   */
   async get(target: Target): Promise<Fetched> {
     const apiKey = this.apiKey;
     if (apiKey === undefined) throw missingKey();
@@ -93,8 +102,21 @@ export class Upstream {
     const cached = this.cache.get(cacheKey);
     if (cached !== undefined) return { body: cached, cached: true };
 
-    await this.bucket.take();
-    return this.semaphore.use(() => this.attempt(url, cacheKey));
+    const pending = this.inFlight.get(cacheKey);
+    if (pending !== undefined) {
+      return pending.then((fetched) => ({ ...fetched, cached: true }));
+    }
+
+    const promise = (async () => {
+      await this.bucket.take();
+      return this.semaphore.use(() => this.attempt(url, cacheKey));
+    })();
+    this.inFlight.set(cacheKey, promise);
+    const forget = () => {
+      if (this.inFlight.get(cacheKey) === promise) this.inFlight.delete(cacheKey);
+    };
+    void promise.then(forget, forget);
+    return promise;
   }
 
   private async attempt(url: string, cacheKey: string): Promise<Fetched> {

@@ -40,7 +40,10 @@ stale and no build step between the repository and a running server.
 2. The schema maps to a target: path segments appended to the API root, query pairs added only when
    present. Caller-supplied values are encoded, so a value cannot change the request's shape.
 3. The upstream client checks for a key. Without one it returns a named error and sends nothing.
-4. A cache hit returns the stored body and stops here — no request, no budget spent.
+4. A cache hit returns the stored body and stops here — no request, no budget spent. Identical calls
+   made at the same time while the first is still in flight share that one upstream request and its
+   answer, so parallel calls for the same data (for example, two bosses of one dungeon) cost one
+   request between them.
 5. Otherwise the call waits for a pacing token, then for a concurrency permit, then sends to `https://api.foreverdb.net/api/v1` with `X-API-Key` and `User-Agent`.
 6. On response, `X-RateLimit-Limit` updates the bucket rate (`30` for the free key seen on 2026-12-30 — other existing free keys may report `60` — `60` Standard, `120` Plus) and response headers/`meta.attributionRequired` update the observed tier. On success the raw body is cached and returned verbatim — with the one selection exception below; on failure the status and response document decide the error class (at most one retry for `5xx` or short-delay `429`, never `402`).
 7. Boss selection is the only step that alters a successful body, and only for `fdb_dungeons` with `boss`: the full loot body is parsed and re-serialized keeping only the selected boss in `data.bosses` (without `data.trashLoot`), or only `data.trashLoot` (without `data.bosses`) for `"trash"`. Retained fields and `meta` keep their names and values, and the unused key is omitted. The raw body stays cached under the `?loot=full` URL, so different bosses of one dungeon share one upstream request. The unfiltered table is never returned: no single matching boss is `boss_not_found` (listing the boss names, with no loot), an unexpected body shape is `upstream_error`, and `boss` without `id` is `invalid_arguments` before any request.

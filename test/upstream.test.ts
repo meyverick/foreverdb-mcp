@@ -6,7 +6,7 @@ import { describe, expect, test } from "bun:test";
 import { TtlCache } from "../src/cache.ts";
 import { classify, codeOf, messageOf, statusOf, type UpstreamFailure } from "../src/errors.ts";
 import { Semaphore, TokenBucket } from "../src/limiter.ts";
-import { targetPath } from "../src/target.ts";
+import { targetPath, withQuery } from "../src/target.ts";
 import { DEFAULT_BASE_URL, isFreeTier, Upstream, USER_AGENT } from "../src/upstream.ts";
 import { ERROR_CASES } from "./parity.fixtures.ts";
 
@@ -275,6 +275,66 @@ describe("cache", () => {
     await Bun.sleep(5);
     cache.insert("fresh", "body");
     expect(cache.size).toBeLessThanOrEqual(512);
+  });
+});
+
+describe("request coalescing", () => {
+  test("parallel identical requests share one request, one pacing token, and report the join as cached", async () => {
+    const clock = virtualClock();
+    const { impl, calls } = scriptedFetch([{ status: 200, body: '{"data":[]}' }]);
+    const upstream = new Upstream(
+      { baseUrl: "https://x.test/api/v1", apiKey: "k", perMinute: 60 },
+      { fetch: impl, sleep: clock.sleep, now: clock.now },
+    );
+    const [first, second] = await Promise.all([
+      upstream.get(targetPath("meta")),
+      upstream.get(targetPath("meta")),
+    ]);
+    expect(calls.length).toBe(1);
+    expect(clock.time).toBe(0);
+    expect(first.cached).toBe(false);
+    expect(second.cached).toBe(true);
+    expect(second.body).toBe(first.body);
+  });
+
+  test("parallel requests with different lang are not coalesced", async () => {
+    const { impl, calls } = scriptedFetch([{ status: 200, body: '{"data":[]}' }]);
+    const upstream = new Upstream(
+      { baseUrl: "https://x.test/api/v1", apiKey: "k", perMinute: 600_000 },
+      { fetch: impl },
+    );
+    const [es, fr] = await Promise.all([
+      upstream.get(withQuery(targetPath("items"), "lang", "es")),
+      upstream.get(withQuery(targetPath("items"), "lang", "fr")),
+    ]);
+    expect(calls.length).toBe(2);
+    expect(new Set(calls).size).toBe(2);
+    expect(calls.join("\n")).toContain("lang=es");
+    expect(calls.join("\n")).toContain("lang=fr");
+    expect(es.cached).toBe(false);
+    expect(fr.cached).toBe(false);
+  });
+
+  test("a shared failure reaches both waiters, is never cached, and the next call retries", async () => {
+    const { impl, calls } = scriptedFetch([{ status: 404, body: "not found" }]);
+    const upstream = new Upstream(
+      { baseUrl: "https://x.test/api/v1", apiKey: "k", perMinute: 600_000 },
+      { fetch: impl },
+    );
+    const settled = await Promise.allSettled([
+      upstream.get(targetPath("meta")),
+      upstream.get(targetPath("meta")),
+    ]);
+    expect(calls.length).toBe(1);
+    for (const outcome of settled) {
+      expect(outcome.status).toBe("rejected");
+      if (outcome.status === "rejected") {
+        expect(codeOf(outcome.reason as UpstreamFailure)).toBe("upstream_error");
+      }
+    }
+    const failure = await upstream.get(targetPath("meta")).catch((error) => error);
+    expect(codeOf(failure as UpstreamFailure)).toBe("upstream_error");
+    expect(calls.length).toBe(2);
   });
 });
 

@@ -347,6 +347,28 @@ describe("fdb_dungeons boss selection", () => {
     }
   }, 30_000);
 
+  test("parallel boss selections share one upstream request, each keeping its own boss", async () => {
+    const { server, hits, baseUrl } = lootStub();
+    const upstream = new Upstream({ baseUrl, apiKey: "fdb_test", perMinute: 600_000 });
+    try {
+      const [first, second] = await Promise.all([
+        run(dungeonTool(), { id: 36, boss: "Alpha One" }, upstream, () => {}),
+        run(dungeonTool(), { id: 36, boss: "Beta" }, upstream, () => {}),
+      ]);
+      expect(hits.map((hit) => hit.path)).toEqual(["/api/v1/dungeons/36?loot=full"]);
+      expect(first.isError).toBeUndefined();
+      expect(second.isError).toBeUndefined();
+      expect(parsed(first.content[0]?.text).data).toMatchObject({
+        bosses: [{ name: "Alpha One", loot: [{ itemId: 1001 }] }],
+      });
+      expect(parsed(second.content[0]?.text).data).toMatchObject({
+        bosses: [{ name: "Beta", loot: [{ itemId: 1003 }] }],
+      });
+    } finally {
+      server.stop(true);
+    }
+  }, 30_000);
+
   test("boss without id is invalid_arguments and makes no request", async () => {
     const { server, hits, baseUrl } = lootStub();
     const events: Array<Record<string, unknown>> = [];
